@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flying Mama</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(to bottom, #87CEEB, #98FB98);
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+        
+        #game-container {
+            position: relative;
+            width: 360px;
+            height: 640px;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+        }
+        
+        #game-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        
+        #menu-screen, #start-screen, #game-over-screen, #settings-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            z-index: 10;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        #start-screen, #game-over-screen, #settings-screen {
+            display: none;
+        }
+        
+        h1 {
+            font-size: 40px;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+            color: #FFD700;
+        }
+        
+        h2 {
+            font-size: 28px;
+            margin-bottom: 15px;
+            color: #FFD700;
+        }
+        
+        .menu-button, .settings-button {
+            background: #FFD700;
+            color: #2c3e50;
+            border: none;
+            padding: 12px 25px;
+            font-size: 18px;
+            border-radius: 30px;
+            margin: 10px 0;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 4px 0 #FF8C00;
+            transition: all 0.1s;
+            width: 200px;
+        }
+        
+        .menu-button:active, .settings-button:active {
+            transform: translateY(4px);
+            box-shadow: 0 0 0 #FF8C00;
+        }
+        
+        #score-display {
+            position: absolute;
+            top: 20px;
+            left: 0;
+            width: 100%;
+            text-align: center;
+            font-size: 40px;
+            font-weight: bold;
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+            z-index: 5;
+        }
+        
+        #fps-display {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            font-size: 14px;
+            font-weight: bold;
+            color: white;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.7);
+            background: rgba(0, 0, 0, 0.5);
+            padding: 5px 10px;
+            border-radius: 5px;
+            z-index: 5;
+        }
+        
+        #instructions {
+            margin-top: 20px;
+            font-size: 16px;
+            max-width: 80%;
+            line-height: 1.5;
+        }
+        
+        #final-score {
+            font-size: 30px;
+            margin: 20px 0;
+            color: #FFD700;
+        }
+        
+        #game-over-image {
+            width: 300px;
+            height: 150px;
+            margin-bottom: 20px;
+            border-radius: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+        
+        #game-over-image img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+        
+        .settings-group {
+            margin: 15px 0;
+            width: 100%;
+            max-width: 250px;
+        }
+        
+        .settings-label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 16px;
+            text-align: left;
+        }
+        
+        .settings-slider {
+            width: 100%;
+            margin: 10px 0;
+        }
+        
+        .settings-checkbox {
+            margin-right: 10px;
+            transform: scale(1.2);
+        }
+        
+        .back-button {
+            background: #32CD32;
+            color: white;
+            margin-top: 20px;
+        }
+        
+        .high-score {
+            font-size: 18px;
+            margin: 10px 0;
+            color: #FFD700;
+        }
+        
+        .music-control {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.5);
+            border: none;
+            color: white;
+            padding: 8px;
+            border-radius: 50%;
+            cursor: pointer;
+            z-index: 20;
+            font-size: 16px;
+        }
+        
+        @media (max-width: 400px) {
+            #game-container {
+                width: 100%;
+                height: 100vh;
+                border-radius: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="game-canvas"></canvas>
+        
+        <!-- Music control button -->
+        <button class="music-control" id="music-toggle-btn">🔊</button>
+        
+        <div id="score-display">0</div>
+        <div id="fps-display">FPS: 0</div>
+        
+        <div id="menu-screen">
+            <h1>Flying Mama</h1>
+            <button class="menu-button" id="play-button">Play Game</button>
+            <button class="menu-button" id="settings-button">Settings</button>
+            <div class="high-score">Best: <span id="best-score">0</span></div>
+        </div>
+        
+        <div id="start-screen">
+            <h1>Flying Mama</h1>
+            <button class="menu-button" id="start-button">Start Game</button>
+            <div id="instructions">
+                <p> developer : Biswajit</p>
+                <p>Avoid the pipes and don't hit the ground!</p>
+            </div>
+            <button class="menu-button back-button" id="back-to-menu">Back to Menu</button>
+        </div>
+        
+        <div id="settings-screen">
+            <h2>Settings</h2>
+            <div class="settings-group">
+                <label class="settings-label">Game Speed</label>
+                <input type="range" min="1" max="5" value="3" class="settings-slider" id="speed-slider">
+                <span id="speed-value">Medium</span>
+            </div>
+            <div class="settings-group">
+                <label class="settings-label">Pipe Gap Size</label>
+                <input type="range" min="150" max="220" value="180" class="settings-slider" id="gap-slider">
+                <span id="gap-value">Medium</span>
+            </div>
+            <div class="settings-group">
+                <label class="settings-label">
+                    <input type="checkbox" class="settings-checkbox" id="sound-toggle" checked> Sound Effects
+                </label>
+            </div>
+            <div class="settings-group">
+                <label class="settings-label">
+                    <input type="checkbox" class="settings-checkbox" id="music-toggle" checked> Background Music
+                </label>
+            </div>
+            <button class="menu-button back-button" id="back-from-settings">Back to Menu</button>
+        </div>
+        
+        <div id="game-over-screen">
+            <div id="game-over-image">
+                <span>BILLA NEKI BEH</span>
+            </div>
+            <h2>BILLA NEKI BEH</h2>
+            <div id="final-score">Score: 0</div>
+            <div id="new-high-score" style="display:none; color:#FFD700; font-size:20px; margin:10px 0;">New High Score!</div>
+            <button class="menu-button" id="restart-button">Play Again</button>
+            <button class="menu-button back-button" id="back-to-menu-from-gameover">Back to Menu</button>
+        </div>
+        
+        <!-- Hidden audio element for background music -->
+        <audio id="bg-music" loop>
+            <source src="bg.mp3" type="audio/mpeg">
+            Your browser does not support the audio element.
+        </audio>
+    </div>
+
+    <script>
+        // Game variables
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const menuScreen = document.getElementById('menu-screen');
+        const startScreen = document.getElementById('start-screen');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const settingsScreen = document.getElementById('settings-screen');
+        const playButton = document.getElementById('play-button');
+        const startButton = document.getElementById('start-button');
+        const restartButton = document.getElementById('restart-button');
+        const settingsButton = document.getElementById('settings-button');
+        const backToMenuButtons = document.querySelectorAll('.back-button, #back-from-settings, #back-to-menu-from-gameover');
+        const scoreDisplay = document.getElementById('score-display');
+        const fpsDisplay = document.getElementById('fps-display');
+        const finalScoreDisplay = document.getElementById('final-score');
+        const bestScoreDisplay = document.getElementById('best-score');
+        const newHighScoreDisplay = document.getElementById('new-high-score');
+        const gameOverImage = document.getElementById('game-over-image');
+        const musicToggleBtn = document.getElementById('music-toggle-btn');
+        const bgMusic = document.getElementById('bg-music');
+        
+        // Settings elements
+        const speedSlider = document.getElementById('speed-slider');
+        const gapSlider = document.getElementById('gap-slider');
+        const soundToggle = document.getElementById('sound-toggle');
+        const musicToggle = document.getElementById('music-toggle');
+        const speedValue = document.getElementById('speed-value');
+        const gapValue = document.getElementById('gap-value');
+        
+        // Set canvas dimensions
+        canvas.width = 360;
+        canvas.height = 640;
+        
+        // FPS variables
+        let fps = 0;
+        let frameCount = 0;
+        let lastTime = performance.now();
+        
+        // Game state
+        let gameState = {
+            isRunning: false,
+            score: 0,
+            gravity: 0.5,
+            velocity: 0,
+            jump: -10,
+            bird: {
+                x: 50,
+                y: canvas.height / 2,
+                width: 70,
+                height: 50,
+                rotation: 0
+            },
+            pipes: [],
+            pipeWidth: 60,
+            pipeGap: 180,
+            pipeInterval: 120,
+            gameFrameCount: 0,
+            ground: {
+                y: canvas.height - 80,
+                height: 80
+            },
+            settings: {
+                speed: 3,
+                gap: 180,
+                soundEnabled: true,
+                musicEnabled: true
+            },
+            highScore: 0
+        };
+        
+        // Custom bird image
+        const birdImage = new Image();
+        birdImage.src = 'mama.png';
+        
+        // Custom game over image
+        const gameOverImg = new Image();
+        gameOverImg.src = 'gameover.png';
+        
+        // Audio context for sound effects
+        let audioContext;
+        
+        // Initialize audio
+        function initAudio() {
+            try {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            } catch (e) {
+                console.log("Audio not supported:", e);
+            }
+        }
+        
+        // Play background music starting from 5 seconds
+        function playBackgroundMusic() {
+            if (bgMusic && gameState.settings.musicEnabled) {
+                bgMusic.volume = 0.5;
+                bgMusic.currentTime = 5; // Start from 5 seconds (skip first 5 seconds)
+                bgMusic.play().catch(e => {
+                    console.log("Audio play failed:", e);
+                });
+                updateMusicButton(true);
+            }
+        }
+        
+        // Stop background music
+        function stopBackgroundMusic() {
+            if (bgMusic) {
+                bgMusic.pause();
+                updateMusicButton(false);
+            }
+        }
+        
+        // Update music button appearance
+        function updateMusicButton(isPlaying) {
+            if (isPlaying) {
+                musicToggleBtn.textContent = '';
+                musicToggleBtn.title = 'Mute Music';
+            } else {
+                musicToggleBtn.textContent = '';
+                musicToggleBtn.title = 'Play Music';
+            }
+        }
+        
+        // Toggle music
+        function toggleMusic() {
+            if (bgMusic.paused) {
+                playBackgroundMusic();
+                gameState.settings.musicEnabled = true;
+                musicToggle.checked = true;
+            } else {
+                stopBackgroundMusic();
+                gameState.settings.musicEnabled = false;
+                musicToggle.checked = false;
+            }
+        }
+        
+        // Load high score from localStorage
+        function loadHighScore() {
+            const savedHighScore = localStorage.getItem('flyingMamaHighScore');
+            if (savedHighScore) {
+                gameState.highScore = parseInt(savedHighScore);
+                bestScoreDisplay.textContent = gameState.highScore;
+            }
+        }
+        
+        // Save high score to localStorage
+        function saveHighScore() {
+            localStorage.setItem('flyingMamaHighScore', gameState.highScore.toString());
+            bestScoreDisplay.textContent = gameState.highScore;
+        }
+        
+        // Update settings display
+        function updateSettingsDisplay() {
+            // Update speed display
+            const speedLabels = ['Very Slow', 'Slow', 'Medium', 'Fast', 'Very Fast'];
+            speedValue.textContent = speedLabels[gameState.settings.speed - 1];
+            
+            // Update gap display
+            if (gameState.settings.gap < 170) {
+                gapValue.textContent = 'Small';
+            } else if (gameState.settings.gap < 190) {
+                gapValue.textContent = 'Medium';
+            } else {
+                gapValue.textContent = 'Large';
+            }
+            
+            // Update toggle buttons
+            soundToggle.checked = gameState.settings.soundEnabled;
+            musicToggle.checked = gameState.settings.musicEnabled;
+        }
+        
+        // Update FPS counter
+        function updateFPS() {
+            frameCount++;
+            const currentTime = performance.now();
+            if (currentTime >= lastTime + 1000) {
+                fps = Math.round((frameCount * 1000) / (currentTime - lastTime));
+                fpsDisplay.textContent = `FPS: ${fps}`;
+                frameCount = 0;
+                lastTime = currentTime;
+            }
+        }
+        
+        // Draw bird
+        function drawBird() {
+            // Draw custom bird image
+            ctx.save();
+            ctx.translate(gameState.bird.x + gameState.bird.width / 2, gameState.bird.y + gameState.bird.height / 2);
+            ctx.rotate(gameState.bird.rotation);
+            ctx.drawImage(
+                birdImage, 
+                -gameState.bird.width / 2, 
+                -gameState.bird.height / 2, 
+                gameState.bird.width, 
+                gameState.bird.height
+            );
+            ctx.restore();
+        }
+        
+        // Draw pipes
+        function drawPipes() {
+            gameState.pipes.forEach(pipe => {
+                // Top pipe
+                ctx.fillStyle = '#32CD32';
+                ctx.fillRect(pipe.x, 0, gameState.pipeWidth, pipe.topHeight);
+                
+                ctx.fillStyle = '#228B22';
+                ctx.fillRect(pipe.x - 3, pipe.topHeight - 20, gameState.pipeWidth + 6, 20);
+                
+                // Bottom pipe
+                ctx.fillStyle = '#32CD32';
+                ctx.fillRect(pipe.x, pipe.topHeight + gameState.pipeGap, gameState.pipeWidth, canvas.height);
+                
+                ctx.fillStyle = '#228B22';
+                ctx.fillRect(pipe.x - 3, pipe.topHeight + gameState.pipeGap, gameState.pipeWidth + 6, 20);
+            });
+        }
+        
+        // Draw ground
+        function drawGround() {
+            ctx.fillStyle = '#DEB887';
+            ctx.fillRect(0, gameState.ground.y, canvas.width, gameState.ground.height);
+            
+            // Ground pattern
+            ctx.fillStyle = '#A0522D';
+            for (let i = 0; i < canvas.width; i += 30) {
+                ctx.fillRect(i, gameState.ground.y, 15, 5);
+            }
+        }
+        
+        // Draw background
+        function drawBackground() {
+            // Sky
+            ctx.fillStyle = '#87CEEB';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Clouds
+            ctx.fillStyle = 'white';
+            ctx.beginPath();
+            ctx.arc(80, 80, 30, 0, Math.PI * 2);
+            ctx.arc(110, 70, 35, 0, Math.PI * 2);
+            ctx.arc(140, 80, 25, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.beginPath();
+            ctx.arc(280, 120, 30, 0, Math.PI * 2);
+            ctx.arc(310, 110, 35, 0, Math.PI * 2);
+            ctx.arc(340, 120, 25, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        
+        // Update game state
+        function update() {
+            if (!gameState.isRunning) return;
+            
+            gameState.gameFrameCount++;
+            
+            // Apply gravity to bird
+            gameState.velocity += gameState.gravity;
+            gameState.bird.y += gameState.velocity;
+            
+            // Rotate bird based on velocity
+            gameState.bird.rotation = Math.min(Math.PI/4, Math.max(-Math.PI/4, gameState.velocity * 0.05));
+            
+            // Generate new pipes
+            if (gameState.gameFrameCount % gameState.pipeInterval === 0) {
+                const topHeight = Math.floor(Math.random() * (canvas.height - gameState.pipeGap - 150)) + 50;
+                gameState.pipes.push({
+                    x: canvas.width,
+                    topHeight: topHeight,
+                    passed: false
+                });
+            }
+            
+            // Move pipes
+            gameState.pipes.forEach(pipe => {
+                pipe.x -= 3;
+                
+                // Check if bird passed the pipe
+                if (!pipe.passed && pipe.x + gameState.pipeWidth < gameState.bird.x) {
+                    pipe.passed = true;
+                    gameState.score++;
+                    scoreDisplay.textContent = gameState.score;
+                    
+                    // Play point sound
+                    playPointSound();
+                }
+            });
+            
+            // Remove pipes that are off screen
+            gameState.pipes = gameState.pipes.filter(pipe => pipe.x + gameState.pipeWidth > 0);
+            
+            // Check collisions
+            checkCollisions();
+        }
+        
+        // Check for collisions
+        function checkCollisions() {
+            // Ground collision
+            if (gameState.bird.y + gameState.bird.height > gameState.ground.y) {
+                gameOver();
+                return;
+            }
+            
+            // Ceiling collision
+            if (gameState.bird.y < 0) {
+                gameState.bird.y = 0;
+                gameState.velocity = 0;
+            }
+            
+            // Pipe collisions
+            for (const pipe of gameState.pipes) {
+                if (
+                    gameState.bird.x < pipe.x + gameState.pipeWidth &&
+                    gameState.bird.x + gameState.bird.width > pipe.x &&
+                    (gameState.bird.y < pipe.topHeight || 
+                     gameState.bird.y + gameState.bird.height > pipe.topHeight + gameState.pipeGap)
+                ) {
+                    gameOver();
+                    return;
+                }
+            }
+        }
+        
+        // Play point sound
+        function playPointSound() {
+            if (!audioContext || !gameState.settings.soundEnabled) return;
+            
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.type = 'sine';
+            oscillator.frequency.value = 800;
+            gainNode.gain.value = 0.1;
+            
+            oscillator.start();
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.2);
+            oscillator.stop(audioContext.currentTime + 0.2);
+        }
+        
+        // Play flap sound
+        function playFlapSound() {
+            if (!audioContext || !gameState.settings.soundEnabled) return;
+            
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.type = 'sine';
+            oscillator.frequency.value = 500;
+            gainNode.gain.value = 0.1;
+            
+            oscillator.start();
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.1);
+            oscillator.stop(audioContext.currentTime + 0.1);
+        }
+        
+        // Game over
+        function gameOver() {
+            gameState.isRunning = false;
+            finalScoreDisplay.textContent = `Score: ${gameState.score}`;
+            
+            // Stop background music when game ends
+            stopBackgroundMusic();
+            
+            // Update game over image if custom asset is loaded
+            if (gameOverImg.complete && gameOverImg.naturalHeight !== 0) {
+                gameOverImage.innerHTML = '';
+                const img = document.createElement('img');
+                img.src = gameOverImg.src;
+                gameOverImage.appendChild(img);
+            } else {
+                gameOverImage.innerHTML = '<span>BILLA NEKI BEH</span>';
+            }
+            
+            // Check for new high score
+            if (gameState.score > gameState.highScore) {
+                gameState.highScore = gameState.score;
+                saveHighScore();
+                newHighScoreDisplay.style.display = 'block';
+            } else {
+                newHighScoreDisplay.style.display = 'none';
+            }
+            
+            gameOverScreen.style.display = 'flex';
+            
+            // Play game over sound
+            if (audioContext && gameState.settings.soundEnabled) {
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.type = 'sawtooth';
+                oscillator.frequency.setValueAtTime(150, audioContext.currentTime);
+                oscillator.frequency.exponentialRampToValueAtTime(50, audioContext.currentTime + 0.5);
+                gainNode.gain.value = 0.1;
+                
+                oscillator.start();
+                gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.5);
+                oscillator.stop(audioContext.currentTime + 0.5);
+            }
+        }
+        
+        // Jump function
+        function jump() {
+            if (!gameState.isRunning) return;
+            
+            gameState.velocity = gameState.jump;
+            playFlapSound();
+        }
+        
+        // Draw everything
+        function draw() {
+            drawBackground();
+            drawPipes();
+            drawGround();
+            drawBird();
+        }
+        
+        // Game loop with no FPS cap
+        function gameLoop() {
+            updateFPS();
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // Start game
+        function startGame() {
+            gameState.isRunning = true;
+            gameState.score = 0;
+            gameState.velocity = 0;
+            gameState.bird.y = canvas.height / 2;
+            gameState.pipes = [];
+            gameState.gameFrameCount = 0;
+            
+            // Apply settings
+            gameState.pipeGap = gameState.settings.gap;
+            
+            scoreDisplay.textContent = '0';
+            startScreen.style.display = 'none';
+            gameOverScreen.style.display = 'none';
+            
+            // Resume audio context if needed
+            if (audioContext && audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+            
+            // Start music from 5 seconds if enabled
+            if (gameState.settings.musicEnabled) {
+                playBackgroundMusic();
+            }
+        }
+        
+        // Show menu
+        function showMenu() {
+            menuScreen.style.display = 'flex';
+            startScreen.style.display = 'none';
+            gameOverScreen.style.display = 'none';
+            settingsScreen.style.display = 'none';
+        }
+        
+        // Show settings
+        function showSettings() {
+            menuScreen.style.display = 'none';
+            settingsScreen.style.display = 'flex';
+        }
+        
+        // Show start screen
+        function showStartScreen() {
+            menuScreen.style.display = 'none';
+            startScreen.style.display = 'flex';
+        }
+        
+        // Event listeners
+        playButton.addEventListener('click', showStartScreen);
+        startButton.addEventListener('click', startGame);
+        restartButton.addEventListener('click', startGame);
+        settingsButton.addEventListener('click', showSettings);
+        musicToggleBtn.addEventListener('click', toggleMusic);
+        
+        // Back to menu buttons
+        backToMenuButtons.forEach(button => {
+            button.addEventListener('click', showMenu);
+        });
+        
+        // Settings controls
+        speedSlider.addEventListener('input', function() {
+            gameState.settings.speed = parseInt(this.value);
+            updateSettingsDisplay();
+        });
+        
+        gapSlider.addEventListener('input', function() {
+            gameState.settings.gap = parseInt(this.value);
+            updateSettingsDisplay();
+        });
+        
+        soundToggle.addEventListener('change', function() {
+            gameState.settings.soundEnabled = this.checked;
+        });
+        
+        musicToggle.addEventListener('change', function() {
+            gameState.settings.musicEnabled = this.checked;
+            if (this.checked && gameState.isRunning) {
+                playBackgroundMusic();
+            } else {
+                stopBackgroundMusic();
+            }
+        });
+        
+        // Jump on click/tap
+        canvas.addEventListener('click', jump);
+        
+        // Jump on spacebar
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                jump();
+            }
+        });
+        
+        // Touch support for mobile
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            jump();
+        });
+        
+        // Initialize and start the game
+        function init() {
+            loadHighScore();
+            initAudio();
+            updateSettingsDisplay();
+            gameLoop();
+        }
+        
+        // Start the game when page loads
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>
